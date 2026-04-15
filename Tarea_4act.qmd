@@ -1,0 +1,1514 @@
+---
+title: "Tarea 4. Interpolación polinomial y con splines"
+author: "LUZ ALONDRA CARPIO GONZÁLEZ"
+lang: es
+format: 
+  html:
+    grid:
+      body-width: 1200px
+---
+
+
+Importamos packages y funciones necesarias:
+
+```{python}
+#| code-fold: true
+
+import matplotlib.pyplot as plt
+import numpy as np
+import math
+from scipy.interpolate import lagrange
+from numpy.polynomial.polynomial import Polynomial
+from scipy.interpolate import CubicSpline
+from scipy.stats import chi2
+import yfinance as yf
+import pandas as pd
+
+import matplotlib.ticker as ticker
+import seaborn as sns
+import plotly.express as px
+import plotly.graph_objects as go
+import calendar
+import statsmodels.api as sm
+import statsmodels.graphics.tsaplots as tsaplots
+import statsmodels.tsa.stattools as ts
+
+```
+
+
+::: {#exr-tarea4_1}
+Consideremos los siguientes puntos en $\mathbb{R}^2$:
+
+\begin{equation}
+\begin{array}{l|c|c|c|c|c|c} 
+\text{x} & 0 & 1 & 2 & 3 & 4 & 5\\
+\hline \text{y} & y_0 & y_1 & y_2 & y_3 & y_4 & y_5
+\end{array}
+\end{equation}
+
+a)  Encontrar y graficar los polinomios base para el polinomio de Lagrange que contiene a los puntos.
+
+```{python}
+#| code-fold: true
+
+x_nodes = np.array([0, 1, 2, 3, 4, 5])
+
+def L(k, x, nodes):
+    num = 1
+    den = 1
+    for j in range(len(nodes)):
+        if j != k:
+            num *= (x - nodes[j])
+            den *= (nodes[k] - nodes[j])
+    return num / den
+
+x_plot = np.linspace(0, 5, 500)
+
+plt.figure(figsize=(10,6))
+for k in range(len(x_nodes)):
+    plt.plot(x_plot, L(k, x_plot, x_nodes), label=f"$L_{k}(x)$")
+
+plt.title("Polinomios base para el polinomio de Lagrange")
+plt.xlabel("x")
+plt.ylabel("y")
+plt.legend()
+plt.grid(alpha=0.3)
+plt.show()
+```
+
+b)  Calcular y graficar el polinomio de Lagrange.
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+y_nodes = np.array([0, 1, 2, 3, 4, 5])
+
+pol_lagrange_general = lagrange(x_nodes, y_nodes)
+x_plot = np.linspace(0, 5, 500)
+
+plt.figure(figsize=(10,6))
+plt.plot(x_plot, pol_lagrange_general(x_plot), color = "#41ff33", label = "Polinomio de Lagrange")
+plt.scatter(x_nodes, y_nodes, color = "#f525d9", s = 80, zorder = 5, label = "Puntos")
+plt.title("Polinomio de Lagrange para los puntos")
+plt.xlabel("x")
+plt.ylabel("y")
+plt.legend()
+plt.grid(alpha=0.3)
+plt.show()
+```
+
+:::
+
+::: {#def-errores}
+Supongamos que $p^*$ es una aproximación de $p$. El **error real** es $p-p^*$, el **error absoluto** es $|p-p^*|$ y el error relativo es
+
+\begin{equation}
+\frac{|p-p^*|}{|p|},
+\end{equation}
+
+siempre y cuando $p\neq 0$.
+:::
+
+::: {#exr-tarea4_2}
+En cada inciso considera la función de valores reales y realiza lo siguiente:
+
+i.  Grafica los polinomios interpolantes de Lagrange con los puntos dados y aproxima el valor de la función y la derivada en el punto solicitado.
+
+ii. Grafica los splines cúbicos con frontera natural para los puntos dados y aproxima el valor de la función y la derivada en el punto solicitado.
+
+iii. Grafica los splines cúbicos con frontera condicionada para los puntos dados y aproxima el valor de la función y la derivada en el punto solicitado.
+
+En cada caso grafica el error real, el absoluto y el relativo.
+
+
+a)  $f(x)=x\,cos\,x-3x$. Puntos: $x_0=0, x_1=0.5, x_2=1, x_3=1.5$. Aproximar $f(0.8)$ y $f'(0.8)$.
+
+::: {.panel-tabset}
+
+## Lagrange
+
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+f = lambda x: x * np.cos(x) - 3 * x
+nodos = np.array([0, 0.5, 1, 1.5])
+values = f(nodos)
+x = np.linspace(0, 1.5, 200)
+pol_lagrange = lagrange(nodos, values)
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x), color = "#2e86c1", label = "$f(x)$", linewidth = 3)
+plt.plot(x, pol_lagrange(x), color = "#FF5733", label = "$P(x)$")
+plt.scatter(nodos, values, color = "#353a0d", zorder = 5, s = 80, label = "Puntos de Interpolación")
+plt.scatter(0.8, f(0.8), color='green', zorder=5, s=100, label='f(0.8)')
+plt.scatter(0.8, pol_lagrange(0.8), color='orange', zorder=5, s=100, label='P(0.8)')
+plt.grid(alpha = 0.3)
+plt.legend()
+plt.show()
+
+```
+
+
+
+
+**Errores**
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+#| warning: false
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x) - pol_lagrange(x), color='red', label='Error Real')
+plt.plot(x, np.abs(f(x) - pol_lagrange(x)), color='blue', label='Error Absoluto')
+plt.plot(x, np.abs(f(x) - pol_lagrange(x)) / np.abs(f(x)), color='green', label='Error Relativo')
+plt.grid(alpha=0.3)
+plt.legend()
+plt.show()
+
+```
+
+
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f(0.8): {f(0.8)}")
+print(f"Valor aproximado P(0.8): {pol_lagrange(0.8)}")
+print(f"Error real: {f(0.8) - pol_lagrange(0.8)}")
+print(f"Error absoluto: {abs(f(0.8) - pol_lagrange(0.8))}")
+print(f"Error relativo: {abs(f(0.8) - pol_lagrange(0.8)) / abs(f(0.8))}")
+```
+
+Derivada $f'(x)= \cos x - x \sin x - 3$ 
+
+```{python}
+#| code-fold: true
+
+f_prime = lambda x: np.cos(x) - x * np.sin(x) - 3
+
+print(f"Valor real f'(0.8): {f_prime(0.8)}")
+print(f"Valor aproximado P'(0.8): {pol_lagrange.deriv()(0.8)}")
+print(f"Error real: {f_prime(0.8) - pol_lagrange.deriv()(0.8)}")
+print(f"Error absoluto: {abs(f_prime(0.8) - pol_lagrange.deriv()(0.8))}")
+print(f"Error relativo: {abs(f_prime(0.8) - pol_lagrange.deriv()(0.8)) / abs(f_prime(0.8))}")
+
+
+```
+
+## Spline natural
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+cs_natural = CubicSpline(nodos, values, bc_type='natural')
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x), color = "#2e86c1", label = "$f(x)$", linewidth = 3)
+plt.plot(x, cs_natural(x), color = "#FF5733", label = "$S(x)$")
+plt.scatter(nodos, values, color = "#353a0d", zorder = 5, s = 80, label = "Puntos de Interpolación")
+plt.scatter(0.8, f(0.8), color='green', zorder=5, s=100, label='f(0.8)')
+plt.scatter(0.8, cs_natural(0.8), color='orange', zorder=5, s=100, label='S(0.8)')
+plt.grid(alpha = 0.3)
+plt.legend()
+plt.show()
+
+```
+
+
+**Errores**
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+#| warning: false
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x) - cs_natural(x), color='red', label='Error Real')
+plt.plot(x, np.abs(f(x) - cs_natural(x)), color='blue', label='Error Absoluto')
+plt.plot(x, np.abs(f(x) - cs_natural(x)) / np.abs(f(x)), color='green', label='Error Relativo')
+plt.grid(alpha=0.3)
+plt.legend()
+plt.show()
+```
+
+
+Valor en $x=0.8$.
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f(0.8): {f(0.8)}")
+print(f"Valor aproximado S(0.8): {cs_natural(0.8)}")
+print(f"Error real: {f(0.8) - cs_natural(0.8)}")
+print(f"Error absoluto: {abs(f(0.8) - cs_natural(0.8))}")
+print(f"Error relativo: {abs(f(0.8) - cs_natural(0.8)) / abs(f(0.8))}")
+
+```
+
+
+Derivada en $x=0.8$.
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f'(0.8): {f_prime(0.8)}")
+print(f"Valor aproximado S'(0.8): {cs_natural.derivative()(0.8)}")
+print(f"Error real: {f_prime(0.8) - cs_natural.derivative()(0.8)}")
+print(f"Error absoluto: {abs(f_prime(0.8) - cs_natural.derivative()(0.8))}")
+print(f"Error relativo: {abs(f_prime(0.8) - cs_natural.derivative()(0.8)) / abs(f_prime(0.8))}")
+```
+
+
+
+## Spline condicionado
+
+En el spline condicionado, se imponen condiciones adicionales en las derivadas en los extremos. En este caso, imponemos que la derivada del spline en los extremos sea igual a la derivada de la función original en esos puntos,
+
+Derivada $f'(x)= \cos x - x \sin x - 3$
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+
+cs_condicionado = CubicSpline(nodos, values, bc_type=((1, f_prime(0)), (1, f_prime(1.5))))
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x), color = "#2e86c1", label = "$f(x)$", linewidth = 3)
+plt.plot(x, cs_condicionado(x), color = "#FF5733", label = "$S(x)$")
+plt.scatter(nodos, values, color = "#353a0d", zorder = 5, s = 80, label = "Puntos de Interpolación")
+plt.scatter(0.8, f(0.8), color='green', zorder=5, s=100, label='f(0.8)')
+plt.scatter(0.8, cs_condicionado(0.8), color='orange', zorder=5, s=100, label='S(0.8)')
+plt.grid(alpha = 0.3)
+plt.legend()
+```
+
+
+**Errores**
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+#| warning: false
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x) - cs_condicionado(x), color='red', label='Error Real')
+plt.plot(x, np.abs(f(x) - cs_condicionado(x)), color='blue', label='Error Absoluto')
+plt.plot(x, np.abs(f(x) - cs_condicionado(x)) / np.abs(f(x)), color='green', label='Error Relativo')
+plt.grid(alpha=0.3)
+plt.legend()
+plt.show()
+```
+
+Valor en $x=0.8$.
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f(0.8): {f(0.8)}")
+print(f"Valor aproximado S(0.8): {cs_condicionado(0.8)}")
+print(f"Error real: {f(0.8) - cs_condicionado(0.8)}")
+print(f"Error absoluto: {abs(f(0.8) - cs_condicionado(0.8))}")
+print(f"Error relativo: {abs(f(0.8) - cs_condicionado(0.8)) / abs(f(0.8))}")
+```
+
+Derivada en $x=0.8$.
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+#| warning: false
+
+print(f"Valor real f'(0.8): {f_prime(0.8)}")
+print(f"Valor aproximado S'(0.8): {cs_condicionado.derivative()(0.8)}")
+print(f"Error real: {f_prime(0.8) - cs_condicionado.derivative()(0.8)}")
+print(f"Error absoluto: {abs(f_prime(0.8) - cs_condicionado.derivative()(0.8))}")
+print(f"Error relativo: {abs(f_prime(0.8) - cs_condicionado.derivative()(0.8)) / abs(f_prime(0.8))}")
+```
+
+:::
+
+
+
+b)  $f(x)=log(e^x+2)$. Puntos: $x_0=-2, x_1=-1, x_2=0, x_3=1, x_4=2$. Aproximar $f(0.5)$ y $f'(0.5)$.
+
+::: {.panel-tabset} 
+
+## Lagrange
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+f = lambda x: np.log(np.exp(x) + 2)
+f_prime = lambda x: np.exp(x) / (np.exp(x) + 2)
+
+nodos = np.array([-2, -1, 0, 1, 2])
+values = f(nodos)
+x = np.linspace(-2, 2, 300)
+pol_lagrange = lagrange(nodos, values)
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x), color = "#45fa38", label = "$f(x)$", linewidth = 3)
+plt.plot(x, pol_lagrange(x), color = "#33e0ff", label = "$P(x)$")
+plt.scatter(nodos, values, color = "#353a0d", zorder = 5, s = 80, label = "Puntos de Interpolación")
+plt.scatter(0.5, f(0.5), color='green', zorder=5, s=100, label='f(0.5)')
+plt.scatter(0.5, pol_lagrange(0.5), color='orange', zorder=5, s=100, label='P(0.5)')
+plt.grid(alpha = 0.3)
+plt.legend()
+plt.show()
+```
+
+**Errores**
+
+```{python}
+#| code-fold: true
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x) - pol_lagrange(x), color = "#4bff33", label = "Error real")
+plt.plot(x, np.abs(f(x)- pol_lagrange(x)), color = "#f83bdc", label = "Error absoluto")
+plt.plot(x, np.abs(f(x)- pol_lagrange(x))/np.abs(f(x)), color = "#f4f426", label = "Error relativo") 
+plt.xlabel("x")
+plt.ylabel("y")
+plt.legend()
+plt.grid(alpha = 0.3)
+plt.show()
+```
+
+Valor y derivada en $0.5$
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f(0.5): {f(0.5)}")
+print(f"Valor aproximado P(0.5): {pol_lagrange(0.5)}")
+print(f"Error real: {f(0.5) - pol_lagrange(0.5)}")
+print(f"Error absoluto: {abs(f(0.5) - pol_lagrange(0.5))}")
+print(f"Error relativo: {abs(f(0.5) - pol_lagrange(0.5)) / abs(f(0.5))}")
+```
+
+## Spline natural
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+cs_natural = CubicSpline(nodos, values, bc_type='natural')
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x), color = "#2ef75d", label = "$f(x)$", linewidth = 3)
+plt.plot(x, cs_natural(x), color = "#ff33cf", label = "$S(x)$")
+plt.scatter(nodos, values, color = "#353a0d", zorder = 5, s = 80, label = "Puntos de Interpolación")
+plt.scatter(0.5, f(0.5), color='green', zorder=5, s=100, label='f(0.5)')
+plt.scatter(0.5, cs_natural(0.5), color='orange', zorder=5, s=100, label='S(0.5)')
+plt.grid(alpha = 0.3)
+plt.legend()
+plt.show()
+```
+
+**Errores** 
+
+```{python}
+#| code-fold: true
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x) - cs_natural(x), color='red', label='Error Real')
+plt.plot(x, np.abs(f(x) - cs_natural(x)), color='blue', label='Error Absoluto')
+plt.plot(x, np.abs(f(x) - cs_natural(x)) / np.abs(f(x)), color='green', label='Error Relativo')
+plt.grid(alpha=0.3)
+plt.legend()
+plt.show()
+```
+
+Valor en $x=0.5$ 
+
+```{python}
+#| code-fold: true
+print(f"Valor real f(0.5): {f(0.5)}")
+print(f"Valor aproximado S(0.5): {cs_natural(0.5)}")
+print(f"Error real: {f(0.5) - cs_natural(0.5)}")
+print(f"Error absoluto: {abs(f(0.5) - cs_natural(0.5))}")
+print(f"Error relativo: {abs(f(0.5) - cs_natural(0.5)) / abs(f(0.5))}")
+```
+
+Derivada en $x=0.5$ 
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f'(0.5): {f_prime(0.5)}")
+print(f"Valor aproximado S'(0.5): {cs_natural.derivative()(0.5)}")
+print(f"Error real: {f_prime(0.5) - cs_natural.derivative()(0.5)}")
+print(f"Error absoluto: {abs(f_prime(0.5) - cs_natural.derivative()(0.5))}")
+print(f"Error relativo: {abs(f_prime(0.5) - cs_natural.derivative()(0.5)) / abs(f_prime(0.5))}")
+```
+
+## Spline condicionado
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+cs_condicionado = CubicSpline(nodos, values, bc_type=((1, f_prime(-2)), (1, f_prime(2))))
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x), color = "#21f42f", label = "$f(x)$", linewidth = 3)
+plt.plot(x, cs_condicionado(x), color = "#6420f5", label = "$S(x)$")
+plt.scatter(nodos, values, color = "#fe590d", zorder = 5, s = 80, label = "Puntos de Interpolación")
+plt.scatter(0.5, f(0.5), color='green', zorder=5, s=100, label='f(0.5)')
+plt.scatter(0.5, cs_condicionado(0.5), color='orange', zorder=5, s=100, label='S(0.5)')
+plt.grid(alpha = 0.3)
+plt.legend()
+plt.show()
+```
+
+**Errores**
+
+```{python}
+#| code-fold: true
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x) - cs_condicionado(x), color='green', label='Error Real')
+plt.plot(x, np.abs(f(x) - cs_condicionado(x)), color='blue', label='Error Absoluto')
+plt.plot(x, np.abs(f(x) - cs_condicionado(x)) / np.abs(f(x)), color='pink', label='Error Relativo')
+plt.grid(alpha=0.3)
+plt.legend()
+plt.show()
+```
+
+Valor en $x=0.5$ 
+
+```{python}
+#| code-fold: true
+print(f"Valor real f(0.5): {f(0.5)}")
+print(f"Valor aproximado S(0.5): {cs_condicionado(0.5)}")
+print(f"Error real: {f(0.5) - cs_condicionado(0.5)}")
+print(f"Error absoluto: {abs(f(0.5) - cs_condicionado(0.5))}")
+print(f"Error relativo: {abs(f(0.5) - cs_condicionado(0.5)) / abs(f(0.5))}")
+```
+
+Derivada en $x=0.5$ 
+
+```{python}
+#| code-fold: true
+print(f"Valor real f'(0.5): {f_prime(0.5)}")
+print(f"Valor aproximado S'(0.5): {cs_condicionado.derivative()(0.5)}")
+print(f"Error real: {f_prime(0.5) - cs_condicionado.derivative()(0.5)}")
+print(f"Error absoluto: {abs(f_prime(0.5) - cs_condicionado.derivative()(0.5))}")
+print(f"Error relativo: {abs(f_prime(0.5) - cs_condicionado.derivative()(0.5)) / abs(f_prime(0.5))}")
+```
+
+
+c)  $f(x)=e^{x}+e^{-x}$. Puntos: $x_0=0, x_1=0.5, x_2=1, x_3=1.5, x_4=2$. Aproximar $f(0.75)$ y $f'(0.75)$.
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+f = lambda x: np.exp(x) + np.exp(-x)
+f_prime = lambda x: np.exp(x) - np.exp(-x)
+
+nodos = np.array([0, 0.5, 1, 1.5, 2])
+values = f(nodos)
+x = np.linspace(0, 2, 300)
+pol_lagrange = lagrange(nodos, values)
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x), color = "#2e86c1", label = "$f(x)$", linewidth = 3)
+plt.plot(x, pol_lagrange(x), color = "#FF5733", label = "$P(x)$")
+plt.scatter(nodos, values, color = "#353a0d", zorder = 5, s = 80, label = "Puntos de Interpolación")
+plt.scatter(0.75, f(0.75), color='green', zorder=5, s=100, label='f(0.75)')
+plt.scatter(0.75, pol_lagrange(0.75), color='orange', zorder=5, s=100, label='P(0.75)')
+plt.grid(alpha = 0.3)
+plt.legend()
+plt.show()
+```
+
+**Errores**
+
+```{python}
+#| code-fold: true
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x) - pol_lagrange(x), color = "#FF5733", label = "Error real")
+plt.plot(x, np.abs(f(x)- pol_lagrange(x)), color = "#36d6a6", label = "Error absoluto")
+plt.plot(x, np.abs(f(x)- pol_lagrange(x))/np.abs(f(x)), color = "#2e86c1", label = "Error relativo") 
+plt.xlabel("x")
+plt.ylabel("y")
+plt.legend()
+plt.grid(alpha = 0.3)
+plt.show()
+```
+
+Valor en $x=0.75$
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f(0.75): {f(0.75)}")
+print(f"Valor aproximado P(0.75): {pol_lagrange(0.75)}")
+print(f"Error real: {f(0.75) - pol_lagrange(0.75)}")
+print(f"Error absoluto: {abs(f(0.75) - pol_lagrange(0.75))}")
+print(f"Error relativo: {abs(f(0.75) - pol_lagrange(0.75)) / abs(f(0.75))}")
+```
+
+Derivada en $x=0.75$ 
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f'(0.75): {f_prime(0.75)}")
+print(f"Valor aproximado P'(0.75): {pol_lagrange.deriv()(0.75)}")
+print(f"Error real: {f_prime(0.75) - pol_lagrange.deriv()(0.75)}")
+print(f"Error absoluto: {abs(f_prime(0.75) - pol_lagrange.deriv()(0.75))}")
+print(f"Error relativo: {abs(f_prime(0.75) - pol_lagrange.deriv()(0.75)) / abs(f_prime(0.75))}")
+```
+
+## Spline natural
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+cs_natural = CubicSpline(nodos, values, bc_type='natural')
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x), color = "#2e86c1", label = "$f(x)$", linewidth = 3)
+plt.plot(x, cs_natural(x), color = "#FF5733", label = "$S(x)$")
+plt.scatter(nodos, values, color = "#353a0d", zorder = 5, s = 80, label = "Puntos de Interpolación")
+plt.scatter(0.75, f(0.75), color='green', zorder=5, s=100, label='f(0.75)')
+plt.scatter(0.75, cs_natural(0.75), color='orange', zorder=5, s=100, label='S(0.75)')
+plt.grid(alpha = 0.3)
+plt.legend()
+plt.show()
+```
+
+**Errores**
+
+```{python}
+#| code-fold: true
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x) - cs_natural(x), color='red', label='Error Real')
+plt.plot(x, np.abs(f(x) - cs_natural(x)), color='blue', label='Error Absoluto')
+plt.plot(x, np.abs(f(x) - cs_natural(x)) / np.abs(f(x)), color='green', label='Error Relativo')
+plt.grid(alpha=0.3)
+plt.legend()
+plt.show()
+```
+
+Valor en $x=0.75$
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f(0.75): {f(0.75)}")
+print(f"Valor aproximado S(0.75): {cs_natural(0.75)}")
+print(f"Error real: {f(0.75) - cs_natural(0.75)}")
+print(f"Error absoluto: {abs(f(0.75) - cs_natural(0.75))}")
+print(f"Error relativo: {abs(f(0.75) - cs_natural(0.75)) / abs(f(0.75))}")
+```
+
+Derivada en $x=0.75$
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f'(0.75): {f_prime(0.75)}")
+print(f"Valor aproximado S'(0.75): {cs_natural.derivative()(0.75)}")
+print(f"Error real: {f_prime(0.75) - cs_natural.derivative()(0.75)}")
+print(f"Error absoluto: {abs(f_prime(0.75) - cs_natural.derivative()(0.75))}")
+print(f"Error relativo: {abs(f_prime(0.75) - cs_natural.derivative()(0.75)) / abs(f_prime(0.75))}")
+```
+
+## Spline condicionado
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+cs_condicionado = CubicSpline(nodos, values, bc_type=((1, f_prime(0)), (1, f_prime(2))))
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x), color = "#21f42f", label = "$f(x)$", linewidth = 3)
+plt.plot(x, cs_condicionado(x), color = "#6420f5", label = "$S(x)$")
+plt.scatter(nodos, values, color = "#fe590d", zorder = 5, s = 80, label = "Puntos de Interpolación")
+plt.scatter(0.75, f(0.75), color='green', zorder=5, s=100, label='f(0.75)')
+plt.scatter(0.75, cs_condicionado(0.75), color='orange', zorder=5, s=100, label='S(0.75)')
+plt.grid(alpha = 0.3)
+plt.legend()
+plt.show()
+```
+
+**Errores**
+
+```{python}
+#| code-fold: true
+
+plt.figure(figsize=(8, 5))
+plt.plot(x, f(x) - cs_condicionado(x), color='green', label='Error Real')
+plt.plot(x, np.abs(f(x) - cs_condicionado(x)), color='blue', label='Error Absoluto')
+plt.plot(x, np.abs(f(x) - cs_condicionado(x)) / np.abs(f(x)), color='pink', label='Error Relativo')
+plt.grid(alpha=0.3)
+plt.legend()
+plt.show()
+```
+
+Valor en $x=0.75$
+
+```{python}
+#| code-fold: true
+
+print(f"Valor real f(0.75): {f(0.75)}")
+print(f"Valor aproximado S(0.75): {cs_condicionado(0.75)}")
+print(f"Error real: {f(0.75) - cs_condicionado(0.75)}")
+print(f"Error absoluto: {abs(f(0.75) - cs_condicionado(0.75))}")
+print(f"Error relativo: {abs(f(0.75) - cs_condicionado(0.75)) / abs(f(0.75))}")
+```
+
+
+Derivada en $x=0.75$
+
+```{python}
+#| code-fold: true
+print(f"Valor real f'(0.75): {f_prime(0.75)}")
+print(f"Valor aproximado S'(0.75): {cs_condicionado.derivative()(0.75)}")
+print(f"Error real: {f_prime(0.75) - cs_condicionado.derivative()(0.75)}")
+print(f"Error absoluto: {abs(f_prime(0.75) - cs_condicionado.derivative()(0.75))}")
+print(f"Error relativo: {abs(f_prime(0.75) - cs_condicionado.derivative()(0.75)) / abs(f_prime(0.75))}")
+```
+
+:::
+
+
+
+::: {#exr-tarea4_3}
+Considera la siguiente tabla de datos para el agua:
+
+\begin{equation}
+\begin{array}{|l|c|c|c|c|c|} 
+\hline \text{T(°C)} & 50 & 60 & 65 & 75 & 80\\
+ \text{$\rho (kg/m^3)$} & 988 & 985.7 & 980.5 & 974.8 & 971.6  \\
+\hline
+\end{array}
+\end{equation}
+
+Donde $T$ es la temperatura y $\rho$ es la densidad.
+
+a)  Hacer la representación gráfica del spline cúbico y compararlo con el polinomio interpolante $P_4(x)$.
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+T = np.array([50, 60, 65, 75, 80])
+rho = np.array([988, 985.7, 980.5, 974.8, 971.6])
+
+x = np.linspace(50, 80, 400)
+
+pol_lagrange = lagrange(T, rho)
+cs_natural = CubicSpline(T, rho, bc_type='natural')
+
+plt.figure(figsize=(8,5))
+plt.plot(x, pol_lagrange(x), color = "#33ff7a", label = "Polinomio de Lagrange")
+plt.plot(x, cs_natural(x), color = "#f821ca", label = "Spline cúbico natural")
+plt.scatter(T, rho, color = "#1ff1ea", s = 80, zorder = 5, label = "Datos")
+plt.xlabel("Temperatura (°C)")
+plt.ylabel("Densidad")
+plt.title("Comparación entre spline cúbico y polinomio interpolante")
+plt.legend()
+plt.grid(alpha=0.3)
+plt.show()
+```
+
+b)  Aproximar la densidad para $T=63 °C$ y también la derivada, tanto con el spline cúbico como con el polinomio de Lagrange. Comparar los resultados.
+
+**Aproximación de la densidad**
+
+```{python}
+#| code-fold: true
+
+T_aprox = 63
+
+print("Aproximación de la densidad en T = 63 °C")
+print(f"Polinomio de Lagrange P(63): {pol_lagrange(T_aprox)}")
+print(f"Spline natural S(63): {cs_natural(T_aprox)}")
+```
+
+**Aproximación de la derivada**
+
+```{python}
+#| code-fold: true
+
+print("Aproximación de la derivada en T = 63 °C")
+print(f"P'(63): {pol_lagrange.deriv()(T_aprox)}")
+print(f"S'(63): {cs_natural.derivative()(T_aprox)}")
+```
+
+::: {#exr-tarea4_4}
+Llevar a cabo lo siguiente:
+
+i.  Fija la semilla del generador de números pseudoaleatorios con `np.random.seed(z)`, donde $z$ es un entero de tu elección (por ejemplo, tu número de cuenta).
+
+```{python}
+#| code-fold: true
+np.random.seed(48) 
+```
+
+ii. Genera una sucesión desde 0 hasta 10 con la función `np.arange` y asígnalo a la variable $x$.
+
+```{python}
+#| code-fold: true
+x = np.arange(0, 11, 1)
+```
+
+iii. Del conjunto $\{-25, -24, \dots, 24, 25\}\subset\mathbb{Z}$ toma una muestra con reemplazo que tenga la misma cantidad de elementos de $x$ y asígnalo a la variable $y$ (utilizar la función `np.random.choice`).
+
+```{python}
+#| code-fold: true
+y = np.random.choice(np.arange(-25,26), size = len(x)) 
+print(y)
+```
+
+iv. Construye manualmente el sistema tridiagonal para los coeficientes $c_j$ del spline cúbico natural, resuélvelo con `numpy` y determina los coeficientes $a_j$, $b_j$ y $d_j$ de cada pieza.
+
+Definimos la matriz de coeficientes:
+
+```{python}
+#| code-fold: true
+
+A = np.zeros((9,9))
+A[np.arange(9), np.arange(9)] = 4
+A[np.arange(8), np.arange(1, 9)] = 1 
+A[np.arange(1, 9), np.arange(8)] = 1
+A 
+```
+
+Matriz $B$ del sistema:
+
+```{python}
+#| code-fold: true
+B = np.zeros(9)
+for j in range(1,10):
+  B[j-1]= 3*(y[j+1] - 2*y[j] + y[j-1]) 
+B 
+```
+
+Solución del sistema:
+
+```{python}
+#| code-fold: true
+c = np.linalg.solve(A, B)
+c = np.insert(c, 0, 0)
+c 
+```
+
+Calculamos los coeficientes $d$ 
+
+```{python}
+#| code-fold: true
+
+d = np.zeros(10)
+for j in range(9):
+  d[j]= (c[j+1]-c[j])/3 
+
+d[9] = -c[9]/3 
+d 
+```
+
+```{python}
+#| code-fold: true
+b = np.zeros(10)
+for j in range(10):
+  b[j] = (y[j+1] -y[j]) -c[j] -d[j] 
+
+b  
+```
+
+```{python}
+#| code-fold: true
+a = y[:-1] 
+a 
+```
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+plt.figure(figsize = (8,5))
+for j in range(10):
+  x_intervalo = np.linspace(x[j], x[j+1], 100)
+  s_j = a[j] + b[j]* (x_intervalo - x[j]) + c[j]* (x_intervalo - x[j])**2 + d[j]* (x_intervalo - x [j])**3 
+  plt.plot(x_intervalo, s_j, label = f'Spline{j}')
+plt.scatter(x, y, color= 'green', label = "Datos", zorder = 5)
+plt.xlabel('x')
+plt.ylabel('y')
+plt.legend(bbox_to_anchor = (1.05, 1), loc = 'upper left')
+plt.grid(alpha=0.3)
+plt.show() 
+```
+
+
+v.  Verifica tu resultado comparándolo con el spline obtenido mediante `CubicSpline` de SciPy.
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+cs_ejer = CubicSpline(x, y, bc_type='natural')
+
+x_intervalo = np.linspace(0, 10, 300)
+
+plt.figure(figsize = (8,5))
+plt.plot(x_intervalo, cs_ejer(x_intervalo), label = f'Spline')
+plt.scatter(x, y, color= 'red', label = "Datos", zorder = 5)
+plt.xlabel('x')
+plt.ylabel('y')
+plt.legend(bbox_to_anchor = (1.05, 1), loc = 'upper left')
+plt.grid(alpha=0.3)
+plt.show() 
+```
+
+:::
+
+
+
+
+::: {#exr-tarea4_5}
+Construye los splines cúbicos condicionados en $n+1$ nodos, donde $n= 4,5, 9, 19$ para las siguientes funciones en el intervalo dado (utilizar `plotly` para las gráficas). Con el de $n=19$ nodos grafica los errores real, absoluto y relativo.
+
+a)  $f(x) = e^{-x} sen\,(\pi x)$, $x\in [0,2]$.
+
+```{python}
+#| code-fold: true
+def f(x):
+    return np.exp(-x)*np.sin(np.pi*x)
+```
+
+## Splines para diferentes n
+
+```{python}
+#| code-fold: true
+n_values = [4,5,9,19]
+
+fig = go.Figure()
+
+x_real = np.linspace(0,2,400)
+fig.add_trace(go.Scatter(x=x_real, y=f(x_real), name="Función real"))
+
+for n in n_values:
+    x_nodes = np.linspace(0,2,n+1)
+    y_nodes = f(x_nodes)
+    
+    cs = CubicSpline(x_nodes, y_nodes)
+    
+    fig.add_trace(go.Scatter(
+        x=x_real,
+        y=cs(x_real),
+        name=f"Spline n={n}"
+    ))
+
+fig.show()
+```
+
+**Errores para $n=19$**
+
+```{python}
+#| code-fold: true
+n = 19
+x_nodes = np.linspace(0,2,n+1)
+y_nodes = f(x_nodes)
+
+cs = CubicSpline(x_nodes, y_nodes)
+
+x_eval = np.linspace(0,2,400)
+
+real = f(x_eval)
+aprox = cs(x_eval)
+
+error_real = real - aprox
+error_abs = np.abs(error_real)
+error_rel = error_abs / np.abs(real)
+
+fig = go.Figure()
+
+fig.add_trace(go.Scatter(x=x_eval, y=error_real, name="Error real"))
+fig.add_trace(go.Scatter(x=x_eval, y=error_abs, name="Error absoluto"))
+fig.add_trace(go.Scatter(x=x_eval, y=error_rel, name="Error relativo"))
+
+fig.show()
+```
+
+
+
+
+b)  $f(x) = x^2\, \log(1+x)$, $x\in [0,3]$.
+
+```{python}
+#| code-fold: true
+def f_b(x):
+    return x**2 * np.log(1+x)
+```
+
+## Splines
+
+```{python}
+#| code-fold: true
+fig = go.Figure()
+
+x_real = np.linspace(0,3,400)
+fig.add_trace(go.Scatter(x=x_real, y=f_b(x_real), name="Función real"))
+
+for n in n_values:
+    x_nodes = np.linspace(0,3,n+1)
+    y_nodes = f_b(x_nodes)
+    cs = CubicSpline(x_nodes, y_nodes)
+    
+    fig.add_trace(go.Scatter(
+        x=x_real,
+        y=cs(x_real),
+        name=f"Spline n={n}"
+    ))
+
+fig.show()
+```
+
+**Errores para n=19**
+
+```{python}
+#| code-fold: true
+n = 19
+x_nodes = np.linspace(0,3,n+1)
+y_nodes = f_b(x_nodes)
+
+cs = CubicSpline(x_nodes, y_nodes)
+
+x_eval = np.linspace(0,3,400)
+
+real = f_b(x_eval)
+aprox = cs(x_eval)
+
+error_real = real - aprox
+error_abs = np.abs(error_real)
+error_rel = np.where(real != 0, error_abs/np.abs(real), 0)
+
+fig = go.Figure()
+
+fig.add_trace(go.Scatter(x=x_eval, y=error_real, name="Error real"))
+fig.add_trace(go.Scatter(x=x_eval, y=error_abs, name="Error absoluto"))
+fig.add_trace(go.Scatter(x=x_eval, y=error_rel, name="Error relativo"))
+
+fig.show()
+```
+
+
+
+
+c)  $f(x) = cosh(x) sen(x)$, $x\in[0,\pi]$.
+
+```{python}
+#| code-fold: true
+def f_c(x):
+    return np.cosh(x)*np.sin(x)
+```
+
+## Splines
+
+```{python}
+#| code-fold: true
+fig = go.Figure()
+
+x_real = np.linspace(0,np.pi,400)
+fig.add_trace(go.Scatter(x=x_real, y=f_c(x_real), name="Función real"))
+
+for n in n_values:
+    x_nodes = np.linspace(0,np.pi,n+1)
+    y_nodes = f_c(x_nodes)
+    
+    cs = CubicSpline(x_nodes, y_nodes)
+    
+    fig.add_trace(go.Scatter(
+        x=x_real,
+        y=cs(x_real),
+        name=f"Spline n={n}"
+    ))
+
+fig.show()
+```
+
+**Errores**
+
+```{python}
+#| code-fold: true
+n = 19
+x_nodes = np.linspace(0,np.pi,n+1)
+y_nodes = f_c(x_nodes)
+
+cs = CubicSpline(x_nodes, y_nodes)
+
+x_eval = np.linspace(0,np.pi,400)
+
+real = f_c(x_eval)
+aprox = cs(x_eval)
+
+error_real = real - aprox
+error_abs = np.abs(error_real)
+error_rel = np.where(real != 0, error_abs/np.abs(real), 0)
+
+fig = go.Figure()
+
+fig.add_trace(go.Scatter(x=x_eval, y=error_real, name="Error real"))
+fig.add_trace(go.Scatter(x=x_eval, y=error_abs, name="Error absoluto"))
+fig.add_trace(go.Scatter(x=x_eval, y=error_rel, name="Error relativo"))
+
+fig.show()
+```
+
+
+
+
+
+d)  $f(x) = log(x) cos(x)$, $x\in [1,4]$.
+
+```{python}
+#| code-fold: true
+def f_d(x):
+    return np.log(x)*np.cos(x)
+```
+
+## Splines
+
+```{python}
+#| code-fold: true
+fig = go.Figure()
+
+x_real = np.linspace(1,4,400)
+fig.add_trace(go.Scatter(x=x_real, y=f_d(x_real), name="Función real"))
+
+for n in n_values:
+    x_nodes = np.linspace(1,4,n+1)
+    y_nodes = f_d(x_nodes)
+    
+    cs = CubicSpline(x_nodes, y_nodes)
+    
+    fig.add_trace(go.Scatter(
+        x=x_real,
+        y=cs(x_real),
+        name=f"Spline n={n}"
+    ))
+
+fig.show()
+```
+
+**Errores**
+
+```{python}
+#| code-fold: true
+n = 19
+x_nodes = np.linspace(1,4,n+1)
+y_nodes = f_d(x_nodes)
+
+cs = CubicSpline(x_nodes, y_nodes)
+
+x_eval = np.linspace(1,4,400)
+
+real = f_d(x_eval)
+aprox = cs(x_eval)
+
+error_real = real - aprox
+error_abs = np.abs(error_real)
+error_rel = np.where(real != 0, error_abs/np.abs(real), 0)
+
+fig = go.Figure()
+
+fig.add_trace(go.Scatter(x=x_eval, y=error_real, name="Error real"))
+fig.add_trace(go.Scatter(x=x_eval, y=error_abs, name="Error absoluto"))
+fig.add_trace(go.Scatter(x=x_eval, y=error_rel, name="Error relativo"))
+
+fig.show()
+```
+
+:::
+
+
+::: {#exr-tarea4_6}
+
+Una variable aleatoria continua $X$ sigue una distribución ji-cuadrada con $k$ grados de libertad, lo que se denota como $X \sim \chi^2(k)$, si su función de densidad de probabilidad es:
+
+\begin{equation}
+f(x) = \frac{1}{2^{k/2} \Gamma(k/2)} x^{k/2-1} e^{-x/2}, 
+\end{equation}
+
+para $x > 0$ y $k > 0$. Aquí $\Gamma$ es la función gamma, que generaliza el factorial a los números reales.
+
+El único parámetro de esta distribución es $k$, que representa los grados de libertad que, aunque puede ser cualquier número real positivo, regularmente son enteros positivos. La función de densidad de probabilidad de la distribución ji-cuadrada es asimétrica y se utiliza comúnmente en pruebas de hipótesis y análisis de varianza.
+
+Los grados de libertad representan **el número de variables independientes** que se suman para formar la variable aleatoria $X$. Específicamente:
+
+Si $Z_1, Z_2, \ldots, Z_k$ son $k$ variables aleatorias independientes que siguen una distribución normal estándar (es decir, $Z_i \sim N(0, 1)$ para $i = 1, 2, \ldots, k$), entonces la variable aleatoria $X$ definida como:
+
+\begin{equation}
+X = Z_1^2 + Z_2^2 + \ldots + Z_k^2\sim \chi^2(k)
+\end{equation}
+
+A continuación se muestra la función de densidad de probabilidad de la distribución ji-cuadrada para diferentes valores de $k$.
+
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+dfs = [3, 5, 7, 10, 12, 15]
+
+x = np.linspace(0, 30, 1000)
+plt.figure(figsize=(10, 6))
+for df in dfs:
+    plt.plot(x, chi2.pdf(x, df), label=f'k={df}')
+plt.title('Función de Densidad de Probabilidad de la Distribución Ji-Cuadrada')
+plt.xlabel('x')
+plt.ylabel('f(x)')
+plt.legend()
+plt.grid(alpha=0.3)
+plt.show()
+```
+
+Elige un valor de $k\geq 3$ y construye los splines cúbicos naturales para la función de densidad de probabilidad de la distribución ji-cuadrada con ese valor de $k$ en el intervalo $[0, 30]$ utilizando $n+1$ nodos equiespaciados para $n= 5, 7, 10, 15, 20$. Grafica (con `plotly`) cada spline junto con la función de densidad de probabilidad original. Grafica el error real, el absoluto y el relativo para cada spline (también con `plotly`).
+
+Tomamos $k=10$ 
+
+**Nota.** Escoger un $k$ diferente. En este caso se escogió $k=10$ para que la función de densidad de probabilidad tenga una forma más interesante, pero puedes elegir otro valor de $k$ y repetir el proceso. Se calculó cada spline por separado para cada valor de $n$, aunque utilizar un ciclo para calcular cada spline automáticamente también es una opción, se decicidió calcular cada spline por separado para graficar posteriormente los errores de cada spline.
+
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+k = 10
+
+x = np.linspace(0, 30, 1000)
+
+x_values = np.linspace(0, 30, 6)
+y_values = chi2.pdf(x_values, k)
+cs_chi2_5 = CubicSpline(x_values, y_values, bc_type= 'natural')
+
+x_values = np.linspace(0, 30, 8)
+y_values = chi2.pdf(x_values, k)
+cs_chi2_7 = CubicSpline(x_values, y_values, bc_type= 'natural')
+
+x_values = np.linspace(0, 30, 11)
+y_values = chi2.pdf(x_values, k)
+cs_chi2_10 = CubicSpline(x_values, y_values, bc_type= 'natural')
+
+x_values = np.linspace(0, 30, 16)
+y_values = chi2.pdf(x_values, k)
+cs_chi2_15 = CubicSpline(x_values, y_values, bc_type= 'natural')
+
+x_values = np.linspace(0, 30, 21)
+y_values = chi2.pdf(x_values, k)
+cs_chi2_20 = CubicSpline(x_values, y_values, bc_type= 'natural')
+
+
+
+fig = go.Figure()
+fig.add_trace(go.Scatter(x= x, y= chi2.pdf(x, k), mode = 'lines', name = "f(x)", line = dict(color = "#a94d4d", width=2)))
+fig.add_trace(go.Scatter(x= x, y= cs_chi2_5(x), mode = 'lines', name = "S5", line = dict(color = "#a4dd1e", width=2)))
+fig.add_trace(go.Scatter(x= x, y= cs_chi2_7(x), mode = 'lines', name = "S7", line = dict(color = "#46844b", width=2)))
+fig.add_trace(go.Scatter(x= x, y= cs_chi2_10(x), mode = 'lines', name = "S10", line = dict(color = "#cfad40", width=2)))
+fig.add_trace(go.Scatter(x= x, y= cs_chi2_15(x), mode = 'lines', name = "S15",  line = dict(color = "#e03cd0", width=2)))
+fig.add_trace(go.Scatter(x= x, y= cs_chi2_20(x), mode = 'lines', name = "S20", line = dict(color = "#7a4da9", width=2)))
+fig.update_layout(xaxis_title = "x", yaxis_title = "Densidad de Probabilidad", template = 'plotly_white')
+
+fig.show()
+
+
+```
+
+
+
+**Errores**
+
+
+
+::: {.panel-tabset}
+
+## S5
+
+```{python}
+#| code-fold: true
+
+x = np.linspace(5, 30, 1000)
+
+fig = go.Figure()
+fig.add_trace(go.Scatter(x= x, y= chi2.pdf(x, k) - cs_chi2_5(x), mode = 'lines', name = "Error real", line = dict(color = "#a94d4d", width=3)))
+fig.add_trace(go.Scatter(x= x, y= np.abs(chi2.pdf(x, k) - cs_chi2_5(x)), mode = 'lines', name = "Error absoluto", line = dict(color = "#34dc45", width=3)))
+fig.add_trace(go.Scatter(x= x, y= np.abs(chi2.pdf(x, k) - cs_chi2_5(x))/ np.abs(chi2.pdf(x, k)), mode = 'lines', name = "Error relativo", line = dict(color = "#2a20bb", width=3)))
+fig.update_layout(xaxis_title = "x", yaxis_title = "Error", template = 'plotly_white')
+
+fig.show()
+```
+
+
+## S7
+
+```{python}
+#| code-fold: true
+
+
+x = np.linspace(3, 30, 1000)
+
+fig = go.Figure()
+fig.add_trace(go.Scatter(x= x, y= chi2.pdf(x, k) - cs_chi2_7(x), mode = 'lines', name = "Error real", line = dict(color = "#a94d4d", width=3)))
+fig.add_trace(go.Scatter(x= x, y= np.abs(chi2.pdf(x, k) - cs_chi2_7(x)), mode = 'lines', name = "Error absoluto", line = dict(color = "#34dc45", width=3)))
+fig.add_trace(go.Scatter(x= x, y= np.abs(chi2.pdf(x, k) - cs_chi2_7(x))/ np.abs(chi2.pdf(x, k)), mode = 'lines', name = "Error relativo", line = dict(color = "#2a20bb", width=3)))
+fig.update_layout(xaxis_title = "x", yaxis_title = "Error", template = 'plotly_white')
+
+fig.show()
+```
+
+## S10
+
+```{python}
+#| code-fold: true
+
+
+x = np.linspace(3, 30, 1000)
+
+fig = go.Figure()
+fig.add_trace(go.Scatter(x= x, y= chi2.pdf(x, k) - cs_chi2_10(x), mode = 'lines', name = "Error real", line = dict(color = "#a94d4d", width=3)))
+fig.add_trace(go.Scatter(x= x, y= np.abs(chi2.pdf(x, k) - cs_chi2_10(x)), mode = 'lines', name = "Error absoluto", line = dict(color = "#34dc45", width=3)))
+fig.add_trace(go.Scatter(x= x, y= np.abs(chi2.pdf(x, k) - cs_chi2_10(x))/ np.abs(chi2.pdf(x, k)), mode = 'lines', name = "Error relativo", line = dict(color = "#2a20bb", width=3)))
+fig.update_layout(xaxis_title = "x", yaxis_title = "Error", template = 'plotly_white')
+
+fig.show()
+```
+
+
+## S15
+
+```{python}
+#| code-fold: true
+
+
+x = np.linspace(3, 30, 1000)
+
+fig = go.Figure()
+fig.add_trace(go.Scatter(x= x, y= chi2.pdf(x, k) - cs_chi2_15(x), mode = 'lines', name = "Error real", line = dict(color = "#a94d4d", width=3)))
+fig.add_trace(go.Scatter(x= x, y= np.abs(chi2.pdf(x, k) - cs_chi2_15(x)), mode = 'lines', name = "Error absoluto", line = dict(color = "#34dc45", width=3)))
+fig.add_trace(go.Scatter(x= x, y= np.abs(chi2.pdf(x, k) - cs_chi2_15(x))/ np.abs(chi2.pdf(x, k)), mode = 'lines', name = "Error relativo", line = dict(color = "#2a20bb", width=3)))
+fig.update_layout(xaxis_title = "x", yaxis_title = "Error", template = 'plotly_white')
+
+fig.show()
+```
+
+
+## S20
+
+
+```{python}
+#| code-fold: true
+
+
+x = np.linspace(3, 30, 1000)
+
+fig = go.Figure()
+fig.add_trace(go.Scatter(x= x, y= chi2.pdf(x, k) - cs_chi2_20(x), mode = 'lines', name = "Error real", line = dict(color = "#a94d4d", width=3)))
+fig.add_trace(go.Scatter(x= x, y= np.abs(chi2.pdf(x, k) - cs_chi2_20(x)), mode = 'lines', name = "Error absoluto", line = dict(color = "#34dc45", width=3)))
+fig.add_trace(go.Scatter(x= x, y= np.abs(chi2.pdf(x, k) - cs_chi2_20(x))/ np.abs(chi2.pdf(x, k)), mode = 'lines', name = "Error relativo", line = dict(color = "#2a20bb", width=3)))
+fig.update_layout(xaxis_title = "x", yaxis_title = "Error", template = 'plotly_white')
+
+fig.show()
+```
+
+
+:::
+
+:::
+
+::: {#exr-tarea4_7}
+
+Selecciona dos indicadores económicos proporcionados por el Inegi que sean de tu interés. Elige un periodo de dos años y construye los splines cúbicos naturales para cada indicador. Brinda una interpretación de los resultados obtenidos.
+
+## Indicador 1:INFLACIÓN
+
+Datos:
+```{python}
+#| code-fold: true
+
+meses = np.arange(24)
+
+inflacion = np.array([
+127.336,128.046,128.389,128.363,128.084,128.214,
+128.832,129.545,130.120,130.609,131.445,132.373,
+133.555,133.681,134.065,134.336,134.087,134.594,
+136.003,136.013,136.080,136.828,137.424,137.949
+])
+
+cs_inf = CubicSpline(meses, inflacion, bc_type='natural')
+
+x_smooth = np.linspace(0,23,300)
+```
+
+Spline:
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+fig = go.Figure()
+
+fig.add_trace(go.Scatter(
+    x=meses,
+    y=inflacion,
+    mode='markers',
+    name='Datos INPC'
+))
+
+fig.add_trace(go.Scatter(
+    x=x_smooth,
+    y=cs_inf(x_smooth),
+    name='Spline INPC'
+))
+
+fig.update_layout(
+    title="Spline cúbico natural - INPC (2023-2024)",
+    xaxis_title="Meses",
+    yaxis_title="Índice",
+    template='plotly_white'
+)
+
+fig.show()
+```
+
+**Interpretación:**
+Se observa una tendencia creciente a lo largo del periodo, lo que indica un aumento sostenido en el nivel de precios. El spline permite visualizar esta evolución de forma continua y sin cambios bruscos.
+
+## Indicador 1:DESEMPLEO
+Datos:
+
+```{python}
+#| code-fold: true
+
+desempleo = np.array([
+2.8,2.9,2.7,2.8,2.9,2.8,
+2.7,2.6,2.6,2.7,2.6,2.6,
+2.7,2.6,2.5,2.5,2.6,2.5,
+2.5,2.4,2.5,2.4,2.4,2.4
+])
+
+cs_des = CubicSpline(meses, desempleo, bc_type='natural')
+
+x_smooth = np.linspace(0,23,300)
+```
+
+Spline:
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+fig = go.Figure()
+
+fig.add_trace(go.Scatter(
+    x=meses,
+    y=desempleo,
+    mode='markers',
+    name='Datos desempleo'
+))
+
+fig.add_trace(go.Scatter(
+    x=x_smooth,
+    y=cs_des(x_smooth),
+    name='Spline desempleo'
+))
+
+fig.update_layout(
+    title="Spline cúbico natural - Desempleo (2023-2024)",
+    xaxis_title="Meses",
+    yaxis_title="Tasa (%)",
+    template='plotly_white'
+)
+
+fig.show()
+```
+
+**Interpretación:**
+Presenta una ligera tendencia decreciente, lo que sugiere una mejora gradual en el mercado laboral. El spline ayuda a identificar pequeñas variaciones manteniendo una trayectoria suave.
+
+:::
+
+
+::: {#exr-tarea4_8}
+
+Selecciona los precios de cierre de dos acciones, descarga los datos mensuales utilizando `yfinance` y construye los splines cúbicos naturales para cada acción para un periodo de dos años. Brinda una interpretación de los resultados obtenidos.
+
+## APPLE (AAPL)
+
+```{python}
+#| code-fold: true
+
+data_aapl = yf.download("AAPL", period="2y", interval="1mo")
+data_aapl = data_aapl.dropna()
+
+precios_aapl = data_aapl["Close"].to_numpy().flatten()
+
+meses = np.arange(len(precios_aapl))
+
+cs_aapl = CubicSpline(meses, precios_aapl, bc_type='natural')
+
+x_smooth = np.linspace(0, len(precios_aapl)-1, 300)
+```
+
+## Spline cúbico
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+fig = go.Figure()
+
+fig.add_trace(go.Scatter(x=meses, y=precios_aapl, mode='markers', name='Datos AAPL'))
+fig.add_trace(go.Scatter(x=x_smooth, y=cs_aapl(x_smooth), name='Spline AAPL'))
+
+fig.show()
+```
+
+**Interpretación**
+Los precios de cierre muestran una tendencia relativamente estable con crecimiento moderado a lo largo del periodo. El spline cúbico permite observar de forma continua esta evolución, suavizando pequeñas fluctuaciones y destacando la tendencia general.
+
+## TESLA (TSLA)
+
+```{python}
+#| code-fold: true
+
+data_tsla = yf.download("TSLA", period="2y", interval="1mo")
+data_tsla = data_tsla.dropna()
+
+precios_tsla = data_tsla["Close"].to_numpy().flatten()
+
+meses = np.arange(len(precios_tsla))
+
+cs_tsla = CubicSpline(meses, precios_tsla, bc_type='natural')
+
+x_smooth = np.linspace(0, len(precios_tsla)-1, 300)
+```
+
+## Spline cúbico
+
+```{python}
+#| code-fold: true
+#| fig-align: "center"
+
+fig = go.Figure()
+
+fig.add_trace(go.Scatter(x=meses, y=precios_tsla, mode='markers', name='Datos TSLA'))
+fig.add_trace(go.Scatter(x=x_smooth, y=cs_tsla(x_smooth), name='Spline TSLA'))
+
+fig.show()
+```
+
+**Interpretación**
+Se observa un comportamiento más variable, con cambios más notorios en los precios. El spline suaviza estas variaciones y permite identificar mejor los movimientos de la acción, mostrando una mayor volatilidad en comparación con Apple.
+
+:::
